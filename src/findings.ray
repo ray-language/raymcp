@@ -729,7 +729,9 @@ pub const COMPONENTS: [string] = [
     "db",
     "mcp",
     "ray-elements",
-    "oidc"
+    "oidc",
+    "llm",
+    "agent"
 ];
 
 /// The app directories of a ray-apps root: each is a valid finder and a valid `Afecta a`.
