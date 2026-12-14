@@ -58,8 +58,7 @@ fn str(s: string) -> string {
 fn tool_calls(step: Json, streaming: bool) -> [string] {
     var out: [string] = [];
     var i = 0;
-    for t in json.get_array(step, "tools")
-        .unwrap_or([]) {
+    for t in json.get_array(step, "tools").unwrap_or([]) {
         let name = json.get_string(t, "name").unwrap_or("");
         let args = match (json.member(t, "arguments")) {
             Option.Some(a) => json.stringify(a),
