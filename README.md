@@ -8,7 +8,7 @@ hace lo mismo con un modelo de Anthropic o con cualquier endpoint compatible con
 
 ```
 $ raymcp ask "¿qué hay abierto sobre ptr?"
-raymcp: 4 tools from the findings server; model claude-opus-5-5; autonomy ask
+raymcp: 5 tools from the findings server; model claude-opus-5-5; autonomy ask
   → mcp__raymcp__search_findings {"query":"ptr","status":"open"} (read)
   ← 1 match: ⏎ #214 [B] abierto · rayffi (raylang 1.27.65) · afecta a raylang — Un struct con un ptr…
   … step 2
@@ -37,6 +37,7 @@ raymcp fake-model SCRIPT [--port N]            un modelo con guion, compatible c
 | `search_findings` (solo lectura) | palabras que deben aparecer todas, y filtros por tipo, app, a quién afecta y estado; los más nuevos primero |
 | `get_finding` (solo lectura) | el texto completo de uno, con su archivo y estado |
 | `findings_summary` (solo lectura) | cuántos hay, y los abiertos por tipo, componente y app |
+| `mark_finding` | una re-medición: la marca (✅ ⚠️ ❌ ➖) en la cabecera del hallazgo y una fila con la evidencia en la campaña de la app y versión, como `raymcp findings mark`. Rechaza una versión anterior a la última medida |
 | `add_finding` | uno nuevo, con el siguiente número global, en el archivo de campaña de su app y versión. Regenera `INDEX.md` |
 
 Recursos: `findings://index` (`INDEX.md`) y `findings://convention` (`findings/README.md`). Las
@@ -91,7 +92,7 @@ otro: lanza `raymcp serve` como proceso hijo y habla MCP por stdio.
 | `--stream` | el texto según llega |
 | `--steps N` | llamadas al modelo por turno (20) |
 
-`add_finding` escribe, pero se puede deshacer (`serve.write_tool`, que el agente trata como
+`add_finding` y `mark_finding` escriben, pero se puede deshacer (son `serve.write_tool`, que el agente trata como
 `WRITE`): en `ask` pregunta antes de escribir, y en `edits` y `auto` no. Ctrl-C cancela el turno en curso; dos seguidos salen.
 
 ### El modelo con guion
@@ -153,15 +154,14 @@ make demo          # un turno del agente con el modelo con guion
 
 | Qué | Estado |
 |---|---|
-| Hallazgos, servidor, cliente, agente | **62 tests** en VM y nativo (raylang 1.27.110; agent y llm 0.2.1, mcp 0.3.1, net 0.11.4) |
+| Hallazgos, servidor, cliente, agente | **63 tests** en VM y nativo (raylang 1.27.110; agent y llm 0.2.1, mcp 0.3.1, net 0.11.4) |
 | De punta a punta | modelo con guion → agente → cliente MCP → `raymcp serve` en otro proceso → archivos: búsqueda, aprobación sí y no, `edits` y `auto`, streaming, reintentos (500, 429), cancelación y el límite de pasos |
 | Sobre los hallazgos reales | `tools`, `call` y `ask --fake` sobre los 221 hallazgos; el resumen coincide con `INDEX.md` |
 | Windows | en CI, con los tests del agente. Hasta raylang 1.27.73 se saltaban: un `accept` pendiente (el modelo con guion es un servidor HTTP) dejaba sin respuesta la sesión MCP con el hijo (#222) |
 | Un modelo de verdad | **sin probar**: en esta máquina no hay clave de Anthropic ni modelo local |
 | Claude Code como cliente | sin probar (el comando para registrarlo está arriba) |
 
-Pendiente: probar con un modelo real, el transporte HTTP (`--http`) con un cliente, y una
-herramienta para cerrar hallazgos (poner la marca ✅ al volver a medir).
+Pendiente: probar con un modelo real y el transporte HTTP (`--http`) con un cliente.
 
 ## Hallazgos de dogfood
 

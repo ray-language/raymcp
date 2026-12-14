@@ -36,7 +36,7 @@ const SEARCH_THEN_ANSWER: string = `[
 fn a_turn_goes_model_tool_model() {
     let m = fakemodel.start(SEARCH_THEN_ANSWER, 0).unwrap();
     let s = ask.open(options(fakemodel.url(m), ROOT)).unwrap();
-    assert_eq(s.tools, 4);
+    assert_eq(s.tools, 5);
     let r = ask.turn(s, "which finding is about channels?", never()).unwrap();
     assert_eq(r.text, "It is #3.");
     assert_eq(r.stop, agent.DONE);

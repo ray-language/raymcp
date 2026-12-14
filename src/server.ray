@@ -34,6 +34,15 @@ const ADD_SCHEMA: string = `{"type":"object","properties":{
 "measured":{"type":"string","description":"How it was measured, for a new campaign file"}},
 "required":["app","version","type","title","body"]}`;
 
+const MARK_SCHEMA: string = `{"type":"object","properties":{
+"number":{"type":"integer","minimum":1},
+"mark":{"type":"string","enum":["✅","⚠️","❌","➖"],"description":"✅ fixed, ⚠️ partly, ❌ still there, ➖ no longer applies"},
+"app":{"type":"string","description":"The app that re-measured it (its campaign file gets the row)"},
+"version":{"type":"string","description":"raylang version re-measured, X.Y.Z"},
+"evidence":{"type":"string","description":"One line, in Spanish: what was run and what it showed"},
+"how":{"type":"string","description":"How it was measured, for a new campaign file"}},
+"required":["number","mark","app","version","evidence"]}`;
+
 fn dir_of(root: string) -> string {
     "${root}/findings"
 }
@@ -118,6 +127,36 @@ pub fn add(root: string, args: Json) -> Result<string, string> {
     Result.Ok("#${number} added to findings/${rel}. ${reindex(root)}")
 }
 
+/// Puts a re-measurement on a finding: the mark in its header and a row with the evidence in the
+/// campaign of `app` and `version` (the same rules as `raymcp findings mark`).
+pub fn mark(root: string, args: Json) -> Result<string, string> {
+    let n = match (json.get_int(args, "number")) {
+        Option.Some(n) => n,
+        Option.None => return Result.Err("'number' is required (an integer)"),
+    };
+    var a = [
+        "mark",
+        "${n}",
+        text(args, "mark"),
+        "--app",
+        text(args, "app"),
+        "--version",
+        text(args, "version"),
+        "--evidence",
+        text(args, "evidence")
+    ];
+    if (text(args, "how") != "") {
+        a = a + ["--how", text(args, "how")];
+    }
+    let o = findings_cli.run(root, a);
+    if (o.code != 0) {
+        return Result.Err(o.err
+            .map(fn(l: string) -> string { l.replace("error: ", "") })
+            .join("\n"));
+    }
+    Result.Ok(o.out.join("\n"))
+}
+
 fn read_file(path: string) -> Result<string, string> {
     fs.read_file(path)
 }
@@ -153,6 +192,13 @@ pub fn build(root: string) -> Provider {
         "Files a new finding with the next global number, in the campaign file of its app and raylang version, and regenerates the index. Search first: a duplicate title is refused.",
         ADD_SCHEMA,
         fn(args: Json) -> Result<string, string> { add(root, args) }
+    );
+    serve.write_tool(
+        p,
+        "mark_finding",
+        "Records a re-measurement of a finding with a newer raylang: the mark goes in the finding's header and a row with the evidence in the campaign file of the app and version, and the index is regenerated. Re-measure before marking; an older version than the last measurement is refused.",
+        MARK_SCHEMA,
+        fn(args: Json) -> Result<string, string> { mark(root, args) }
     );
     serve.resource(
         p,

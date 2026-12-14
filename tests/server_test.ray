@@ -24,7 +24,7 @@ fn result_of(line: string) -> (string, bool) {
 }
 
 @test
-fn the_protocol_offers_four_tools_and_two_resources() {
+fn the_protocol_offers_five_tools_and_two_resources() {
     let p = server.build(ROOT);
     let init = serve.handle(p, rpc(
         1,
@@ -36,7 +36,10 @@ fn the_protocol_offers_four_tools_and_two_resources() {
     let list = json.parse(serve.handle(p, rpc(2, "tools/list", "{}")).unwrap()).unwrap();
     let tools = json.get_array(json.member(list, "result").unwrap(), "tools").unwrap();
     let names = tools.map(fn(t: json.Json) -> string { json.get_string(t, "name").unwrap() });
-    assert_eq(names, ["search_findings", "get_finding", "findings_summary", "add_finding"]);
+    assert_eq(
+        names,
+        ["search_findings", "get_finding", "findings_summary", "add_finding", "mark_finding"]
+    );
     let res = serve.handle(p, rpc(3, "resources/list", "{}")).unwrap();
     assert(res.contains("findings://index"));
     assert(res.contains("findings://convention"));
@@ -92,11 +95,42 @@ fn add_finding_writes_and_refuses_duplicates() {
 }
 
 @test
+fn mark_finding_records_a_remeasurement() {
+    let tmp = fs.make_temp_dir("raymcp-test").unwrap();
+    fs.copy_all(ROOT, tmp).unwrap();
+    let p = server.build(tmp);
+    let args = `{"number":3,"mark":"✅","app":"rayalpha","version":"1.27.61","evidence":"el repro pasa en VM y nativo"}`;
+    let (ok, failed) = result_of(serve.handle(p, call_line(1, "mark_finding", args)).unwrap());
+    assert(!failed);
+    assert(
+        ok.contains("#3 ✅: header in open/rayalpha-1.27.60.md, row in open/rayalpha-1.27.61.md")
+    );
+    let home = fs.read_file("${tmp}/findings/open/rayalpha-1.27.60.md").unwrap();
+    assert(home.contains("### 3. ✅ [B] El canal pierde mensajes en nativo"));
+    let campaign = fs.read_file("${tmp}/findings/open/rayalpha-1.27.61.md").unwrap();
+    assert(campaign.contains("| 3 | ✅ 1.27.61 | el repro pasa en VM y nativo |"));
+    // An older version than the last measurement would hide it.
+    let older = `{"number":3,"mark":"❌","app":"rayalpha","version":"1.27.59","evidence":"x"}`;
+    let (no, failed2) = result_of(serve.handle(p, call_line(2, "mark_finding", older)).unwrap());
+    assert(failed2);
+    assert(no.contains("is older"));
+    let (bad, failed3) = result_of(serve.handle(p, call_line(
+        3,
+        "mark_finding",
+        `{"number":3,"mark":"ok","app":"rayalpha","version":"1.27.61","evidence":"x"}`
+    ))
+        .unwrap());
+    assert(failed3);
+    assert(bad.contains("mark must be one of"));
+    fs.remove_all(tmp);
+}
+
+@test
 fn a_client_talks_to_the_server_process() {
     // The real thing: this program, `serve`, launched as a child and spoken to over stdio.
     let c = ask.connect(ask.default_server(ROOT)).unwrap();
     let tools = mcp.tools(c).unwrap();
-    assert_eq(tools.len(), 4);
+    assert_eq(tools.len(), 5);
     assert(tools[0].read_only);
     assert(!tools[3].read_only);
     let out = mcp.call_json(c, "findings_summary", "{}").unwrap();
